@@ -403,10 +403,83 @@ public class PlayerController : MonoBehaviour
     {
         if (!IsControlEnabled)
         {
+            if (context.ReadValue<Vector2>() != Vector2.zero) LogInputBlocked("Move");
             moveInput = Vector2.zero;
             return;
         }
         moveInput = context.ReadValue<Vector2>();
+
+        if (!hasLoggedFirstMove && moveInput != Vector2.zero)
+        {
+            hasLoggedFirstMove = true;
+            GameLogger.Event("FirstMoveInput", $"device={context.control?.device?.displayName}");
+        }
+    }
+
+    private bool hasLoggedFirstMove;
+
+    /// <summary>
+    /// プレイヤーの PlayerInput が、キーボードかコントローラーにつながっているようにする。
+    /// </summary>
+    /// <remarks>
+    /// 入力設定にはタッチ画面（Touch）の操作方法もあり、タッチ画面やタッチ対応のパッドが
+    /// 認識されている PC では、起動時に Touch が選ばれて、キーボードの入力が一切届かなくなる。
+    /// このゲームはタッチ操作に対応していないので、Touch などになっていたら、
+    /// コントローラーがあればコントローラー、なければキーボード＆マウスに切り替える。
+    /// 切り替えたあとも、別の機器を触れば PlayerInput の自動切り替えが働く。
+    /// </remarks>
+    private void EnsureUsableControlScheme()
+    {
+        PlayerInput playerInput = GetComponent<PlayerInput>();
+        if (playerInput == null || !playerInput.isActiveAndEnabled) return;
+
+        string scheme = playerInput.currentControlScheme;
+        if (scheme == "Keyboard&Mouse" || scheme == "Gamepad") return;
+
+        if (Gamepad.current != null)
+        {
+            playerInput.SwitchCurrentControlScheme("Gamepad", Gamepad.current);
+        }
+        else if (Keyboard.current != null)
+        {
+            if (Mouse.current != null) playerInput.SwitchCurrentControlScheme("Keyboard&Mouse", Keyboard.current, Mouse.current);
+            else playerInput.SwitchCurrentControlScheme("Keyboard&Mouse", Keyboard.current);
+        }
+
+        GameLogger.Event("ControlSchemeFixed", $"from={scheme} to={playerInput.currentControlScheme}");
+    }
+
+    /// <summary>
+    /// どの PlayerInput にどの機器がつながっているかを記録する。
+    /// シーンに PlayerInput が複数あると機器の取り合いになり、プレイヤー側に入力が届かないことがあるため。
+    /// </summary>
+    private static void LogInputPairing()
+    {
+        foreach (PlayerInput pi in FindObjectsByType<PlayerInput>(FindObjectsInactive.Include))
+        {
+            string devices = string.Join(",", System.Linq.Enumerable.Select(pi.devices, d => d.displayName));
+            GameLogger.Event("InputPairing",
+                $"obj={pi.gameObject.name} active={pi.isActiveAndEnabled} inputActive={pi.inputIsActive} map={pi.currentActionMap?.name} scheme={pi.currentControlScheme} devices=[{devices}]");
+        }
+
+        string all = string.Join(",", System.Linq.Enumerable.Select(InputSystem.devices, d => $"{d.displayName}({(d.enabled ? "on" : "off")})"));
+        GameLogger.Event("InputDevices", all);
+    }
+
+    private float nextInputBlockedLogTime;
+
+    /// <summary>
+    /// 操作しようとしたのに受け付けなかったとき、どの条件で止まっているかを記録する（1秒に1回まで）。
+    /// 「入力が効かない」原因を、遊んだあとのログから特定するため。
+    /// </summary>
+    private void LogInputBlocked(string action)
+    {
+        if (Time.unscaledTime < nextInputBlockedLogTime) return;
+        nextInputBlockedLogTime = Time.unscaledTime + 1f;
+
+        string pose = poseManager != null ? poseManager.DescribeInputBlock() : "poseManager=null";
+        GameLogger.Event("InputBlocked",
+            $"action={action} canMove={CanMove} state={currentState} timeScale={Time.timeScale:F2} timelinePlaying={TimelineManager.IsPlaying} {pose}");
     }
 
     public void OnDrill(InputAction.CallbackContext context)
@@ -415,6 +488,7 @@ public class PlayerController : MonoBehaviour
         {
             if (!IsControlEnabled)
             {
+                LogInputBlocked("Drill");
                 drillFlag = false;
                 return;
             }
@@ -511,6 +585,8 @@ public class PlayerController : MonoBehaviour
     {
         CanMove = true;
         GameLogger.Event("ControlEnabled");
+        EnsureUsableControlScheme();
+        LogInputPairing();
         if (TextManager.Instance != null)
         {
             TextManager.Instance.ShowText("お宝を掘り当てて下へ進もう！");

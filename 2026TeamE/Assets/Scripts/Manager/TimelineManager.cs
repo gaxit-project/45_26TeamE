@@ -99,6 +99,7 @@ public class TimelineManager : MonoBehaviour
             {
                 // 初回はタイムライン側の演出に任せ、その中で操作が解禁される。
                 hasPlayed = true;
+                AttachGoalCameraFocus();
                 yield break;
             }
 
@@ -121,6 +122,31 @@ public class TimelineManager : MonoBehaviour
         finally
         {
             isApplyingIntroState = false;
+        }
+    }
+
+    /// <summary>
+    /// タイムラインが動かしているカメラに、最初にジュエルを映す位置の補正を付ける。
+    /// </summary>
+    private void AttachGoalCameraFocus()
+    {
+        if (timelineDirector == null || timelineDirector.playableAsset == null) return;
+
+        foreach (PlayableBinding output in timelineDirector.playableAsset.outputs)
+        {
+            if (output.sourceObject == null) continue;
+
+            Object binding = timelineDirector.GetGenericBinding(output.sourceObject);
+            Component bound = binding as Component;
+            GameObject target = bound != null ? bound.gameObject : binding as GameObject;
+            if (target == null || target.GetComponent<Camera>() == null) continue;
+
+            if (!target.TryGetComponent<IntroGoalCameraFocus>(out var focus))
+            {
+                focus = target.AddComponent<IntroGoalCameraFocus>();
+            }
+            focus.Init(timelineDirector);
+            return;
         }
     }
 }

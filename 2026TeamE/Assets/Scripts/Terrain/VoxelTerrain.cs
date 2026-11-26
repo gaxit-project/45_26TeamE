@@ -16,7 +16,7 @@ public class ZoneData
     public int bombCount = 20;
 
     [Header("ゴールゾーン設定")]
-    [Tooltip("trueにすると、このゾーンは扉・爆弾・通常アイテムを一切生成せず、中央にゴールのお宝だけを最初から取得可能な状態で配置する")]
+    [Tooltip("trueにすると、このゾーンには扉と爆弾を生成せず（宝箱は生成する）、ゾーンの下の空間の床にゴールのお宝を配置する")]
     public bool isGoalZone = false;
 }
 
@@ -140,10 +140,8 @@ public partial class VoxelTerrain : MonoBehaviour
     [SerializeField] private bool allowDoorsInGoalZone = false;
 
     [Header("ゴール設定")]
-    [Tooltip("isGoalZoneがtrueのゾーンの中央に配置する、最初から取得可能なゴールのお宝プレハブ")]
+    [Tooltip("最下層の下にある空間の床に配置する、最初から取得可能なゴールのお宝プレハブ")]
     [SerializeField] private GameObject goalTreasurePrefab;
-    [Tooltip("ゴールゾーンの中央に掘る開けた部屋の半径（ブロック数）")]
-    [SerializeField] private float goalChamberRadius = 6f;
 
     [Header("硬度設定")]
     [SerializeField] private float hardnessScale = 0.5f;
@@ -164,6 +162,12 @@ public partial class VoxelTerrain : MonoBehaviour
     public bool IsStageGenerated => mapData != null;
 
     public bool IsGenerating { get; private set; }
+
+    /// <summary>ゴールのジュエル。ステージ生成前や取得後（破棄後）は null。</summary>
+    public Transform GoalTreasure { get; private set; }
+
+    /// <summary>最下層の下にある、ジュエルが置かれた空間の天井の高さ（ワールド座標）。</summary>
+    public float GoalAreaTopWorldY => transform.position.y + GoalThresholdY * blockSize;
 
     public event Action<int, int, byte> OnBlockChanged;
     public event Action<int, int> OnBlocksDestroyedByPlayer;

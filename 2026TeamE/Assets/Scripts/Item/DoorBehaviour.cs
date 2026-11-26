@@ -33,8 +33,9 @@ public class DoorBehaviour : BuriedItemBase
     [Header("埋まっている間の目印ライト")]
     [Tooltip("土の中にある扉を光らせて見つけやすくする（鍵入りの宝箱と同じ演出）")]
     [SerializeField] private bool useHintLight = true;
-    [Tooltip("掘って露出したらライトを消す。オフにすると露出後も光り続けます。")]
-    [SerializeField] private bool turnOffHintLightWhenExposed = true;
+    [Tooltip("掘って露出したらライトを消す。オフのときは露出後も光り続け、扉に入ったときに消えます。" +
+             "露出した時点で消すと、掘り当てた扉が暗闇に紛れて見失いやすいため、既定はオフ。")]
+    [SerializeField] private bool turnOffHintLightWhenExposed = false;
     [Tooltip("ライトのワールドX座標。地形は薄いので、手前に出さないと地面に隠れてしまいます。")]
     [SerializeField] private float hintLightWorldX = 3f;
     [SerializeField] private float hintLightRange = 30f;

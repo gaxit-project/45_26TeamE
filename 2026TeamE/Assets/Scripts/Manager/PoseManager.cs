@@ -20,6 +20,12 @@ public class PoseManager : MonoBehaviour
 
     public bool IsInputBlocked => (pauseMenu != null && pauseMenu.activeSelf) || (ShoppingManager.Instance != null && ShoppingManager.Instance.IsOpen) || IsTransitioning || Time.unscaledTime < inputBlockEndTime;
 
+    /// <summary>入力が止まっている理由を、ログ用に短い文字列で返す。</summary>
+    public string DescribeInputBlock()
+    {
+        return $"pauseMenu={(pauseMenu != null && pauseMenu.activeSelf)} shopOpen={(ShoppingManager.Instance != null && ShoppingManager.Instance.IsOpen)} transitioning={IsTransitioning} blockTimer={Mathf.Max(0f, inputBlockEndTime - Time.unscaledTime):F1}";
+    }
+
     public void TogglePause(InputAction.CallbackContext context)
     {
         if (SceneLoader.Instance != null && SceneLoader.Instance.IsLoading) return;

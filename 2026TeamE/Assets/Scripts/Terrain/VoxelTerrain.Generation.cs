@@ -116,15 +116,13 @@ public partial class VoxelTerrain
 
     private IEnumerator FillTerrainRoutine(System.Random rnd, Vector3Int startPoint, FrameBudget budget)
     {
-        GoalChamber goalChamber = CreateGoalChamber();
-
         for (int y = 0; y < heightY; y++)
         {
             for (int x = 0; x < thicknessX; x++)
             {
                 for (int z = 0; z < maxStageWidthZ; z++)
                 {
-                    mapData[x, y, z] = DetermineBlockType(x, y, z, startPoint, goalChamber, rnd);
+                    mapData[x, y, z] = DetermineBlockType(x, y, z, startPoint, rnd);
                 }
 
                 if (budget.IsExhausted)
@@ -136,11 +134,11 @@ public partial class VoxelTerrain
         }
     }
 
-    private byte DetermineBlockType(int x, int y, int z, Vector3Int startPoint, GoalChamber goalChamber, System.Random rnd)
+    private byte DetermineBlockType(int x, int y, int z, Vector3Int startPoint, System.Random rnd)
     {
         if (!IsInside(x, y, z)) return (byte)BlockType.Boundary;
 
-        if (IsInStartCavity(y, z, startPoint) || goalChamber.Contains(y, z)) return (byte)BlockType.Air;
+        if (IsInStartCavity(y, z, startPoint)) return (byte)BlockType.Air;
 
         if (y > heightY - SurfaceAirMargin) return (byte)BlockType.Air;
 
@@ -204,54 +202,6 @@ public partial class VoxelTerrain
             return (byte)BlockType.Stone;
         }
         return noiseVal < 0.4f ? (byte)BlockType.HardRock : (byte)BlockType.Quartzite;
-    }
-
-    private readonly struct GoalChamber
-    {
-        public readonly bool Exists;
-        private readonly int centerY;
-        private readonly int centerZ;
-        private readonly int halfSize;
-
-        public GoalChamber(bool exists, int centerY, int centerZ, int halfSize)
-        {
-            Exists = exists;
-            this.centerY = centerY;
-            this.centerZ = centerZ;
-            this.halfSize = halfSize;
-        }
-
-        public bool Contains(int y, int z)
-        {
-            if (!Exists || y <= BedrockCeilingY) return false;
-
-            int dy = y - centerY;
-            int dz = z - centerZ;
-
-            return Mathf.Abs(dz) <= halfSize && dy > -halfSize && dy <= halfSize;
-        }
-    }
-
-    private GoalChamber CreateGoalChamber()
-    {
-        int goalZoneIndex = zoneSettings.FindIndex(zone => zone.isGoalZone);
-        if (goalZoneIndex < 0)
-        {
-            return new GoalChamber(false, 0, 0, 0);
-        }
-
-        int zoneTopY = heightY;
-        for (int i = 0; i < goalZoneIndex; i++)
-        {
-            zoneTopY -= zoneSettings[i].heightChunks * chunkSizeY;
-        }
-        int zoneBottomY = zoneTopY - zoneSettings[goalZoneIndex].heightChunks * chunkSizeY;
-
-        return new GoalChamber(
-            exists: true,
-            centerY: (zoneTopY + zoneBottomY) / 2,
-            centerZ: maxStageWidthZ / 2,
-            halfSize: Mathf.RoundToInt(goalChamberRadius));
     }
 
     private IEnumerator RemoveIsolatedBlocksRoutine(FrameBudget budget)

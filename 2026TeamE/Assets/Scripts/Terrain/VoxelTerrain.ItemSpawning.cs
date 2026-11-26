@@ -62,19 +62,22 @@ public partial class VoxelTerrain
 
             if (zoneSettings[zoneIndex].isGoalZone)
             {
-
-                SpawnGoalTreasure(zoneIndex, zoneBottomY, zoneTopY);
+                // ゴール層にも宝箱は置く（爆弾は置かない）。ジュエルは層の下の空間に置く。
+                // 層の下の方はジュエルのある空洞なので、宝箱を置く範囲はその天井より上だけにする。
+                int itemBottomY = Mathf.Max(zoneBottomY, GoalThresholdY);
+                SpawnItemsInZone(zoneIndex, itemBottomY, zoneTopY, rnd, spawnBombs: false);
+                SpawnGoalTreasure(zoneIndex);
             }
             else
             {
-                SpawnItemsInZone(zoneIndex, zoneBottomY, zoneTopY, rnd);
+                SpawnItemsInZone(zoneIndex, zoneBottomY, zoneTopY, rnd, spawnBombs: true);
             }
 
             zoneTopY = zoneBottomY;
         }
     }
 
-    private void SpawnItemsInZone(int zoneIndex, int bottomY, int topY, System.Random rnd)
+    private void SpawnItemsInZone(int zoneIndex, int bottomY, int topY, System.Random rnd, bool spawnBombs)
     {
         var area = new SpawnArea(this, zoneIndex, bottomY, topY);
         if (area.IsEmpty) return;
@@ -105,6 +108,8 @@ public partial class VoxelTerrain
             occupied.Add(coord);
             treasureCoords.Add(coord);
         }
+
+        if (!spawnBombs) return;
 
         int bombCount = Mathf.Max(0, zoneSettings[zoneIndex].bombCount);
         SpawnSmartBombs(zoneIndex, bombCount, area, occupied, treasureCoords, rnd);
@@ -223,24 +228,57 @@ public partial class VoxelTerrain
             || block == (byte)BlockType.HardRock;
     }
 
-    private void SpawnGoalTreasure(int zoneIndex, int bottomY, int topY)
+    /// <summary>
+    /// ゴールのジュエルを、最下層の下にある空間の床（中央の目印の石の上）に置く。
+    /// </summary>
+    /// <remarks>
+    /// 以前はゴール層の中央に部屋を掘って置いていたが、その下にまだ空間が続くため
+    /// 「ここで終わり」に見えず、部屋の周りにも宝箱が無かった。
+    /// 見た目の大きさはプレハブ次第なので、置いたあとに描画範囲の下端を床に合わせる。
+    /// </remarks>
+    private void SpawnGoalTreasure(int zoneIndex)
     {
         if (goalTreasurePrefab == null) return;
 
         int centerX = thicknessX / 2;
-        int centerY = (bottomY + topY) / 2;
         int centerZ = maxStageWidthZ / 2;
+        float floorTopY = transform.position.y + (StoneMarkerY + 1) * blockSize;
 
         Vector3 pos = transform.position + new Vector3(
             centerX * blockSize,
-            centerY * blockSize + (blockSize / 2f),
+            (StoneMarkerY + 1) * blockSize,
             centerZ * blockSize + (blockSize / 2f)
         );
         Quaternion rotation = Quaternion.Euler(0, -90f, 0);
 
         GameObject goal = Instantiate(goalTreasurePrefab, pos, rotation, transform);
+
+        if (TryGetVisualBottom(goal, out float bottomY))
+        {
+            goal.transform.position += Vector3.up * (floorTopY - bottomY);
+        }
+
+        goal.AddComponent<GoalDirectionAura>();
+        GoalTreasure = goal.transform;
+
         spawnedTreasures.Add(goal);
         zoneInitialGemValues[zoneIndex] += GEM_VALUE;
+    }
+
+    private static bool TryGetVisualBottom(GameObject target, out float bottomY)
+    {
+        bottomY = 0f;
+        bool found = false;
+
+        foreach (Renderer r in target.GetComponentsInChildren<Renderer>())
+        {
+            if (r is ParticleSystemRenderer) continue;
+
+            float minY = r.bounds.min.y;
+            if (!found || minY < bottomY) bottomY = minY;
+            found = true;
+        }
+        return found;
     }
 
     private void SpawnItemAt(SpawnItemType type, Vector3Int coord, int zoneIndex)

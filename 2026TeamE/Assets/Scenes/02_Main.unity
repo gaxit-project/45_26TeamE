@@ -1681,7 +1681,7 @@ MonoBehaviour:
   - zoneName: "4\u5C64"
     widthZ: 400
     heightChunks: 20
-    itemsPerStage: 20
+    itemsPerStage: 40
     bombCount: 40
     isGoalZone: 1
   thicknessX: 7
