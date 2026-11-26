@@ -27,9 +27,9 @@ public class CameraController : MonoBehaviour
     [Tooltip("タイムアップ後、カメラを引き始めるまでの待機時間（秒）")]
     [SerializeField] private float gameOverZoomDelay = 0.4f;
     [Tooltip("プレイヤーと最寄りターゲットが画面に収まるまでカメラを引いて動かす時間（秒）")]
-    [SerializeField] private float gameOverZoomDuration = 1.6f;
+    [SerializeField] private float gameOverZoomDuration = 3.0f;
     [Tooltip("カメラを引ききった後、リザルト画面へ遷移するまで見せる余韻の時間（秒）")]
-    [SerializeField] private float gameOverHoldDuration = 1.5f;
+    [SerializeField] private float gameOverHoldDuration = 2.0f;
     [Tooltip("画面端からプレイヤーやターゲットをどれだけ内側に収めるかの余白（ワールド単位）")]
     [SerializeField] private float gameOverScreenPadding = 5.0f;
 
@@ -128,7 +128,7 @@ public class CameraController : MonoBehaviour
     }
 
     /// <summary>
-    /// ゲームオーバー時に、プレイヤーと最寄りのゴール（または未使用の扉）が両方画面に収まるよう
+    /// ゲームオーバー時に、プレイヤーと最寄りの未使用の扉（無ければゴール）が両方画面に収まるよう
     /// カメラを中心（中間地点）へ動かしつつズームアウトする演出を開始する。
     /// </summary>
     /// <returns>演出完了（余韻含む）までにかかる合計秒数。対象が見つからない場合は 0。</returns>
@@ -167,13 +167,15 @@ public class CameraController : MonoBehaviour
         float bestRequiredSize = float.MaxValue;
         bool found = false;
 
-        // 1. ゴール（GoalJewelry）を候補として調べる
-        GoalJewelry[] goals = FindObjectsByType<GoalJewelry>();
-        for (int i = 0; i < goals.Length; i++)
+        // 1. 未使用の扉（DoorBehaviour）を優先して調べる。
+        //    「どこに扉があったか」を見せたいので、扉が1つでもあればゴールより扉を映す。
+        DoorBehaviour[] doors = FindObjectsByType<DoorBehaviour>();
+        for (int i = 0; i < doors.Length; i++)
         {
-            if (goals[i] == null || !goals[i].gameObject.activeInHierarchy) continue;
+            if (doors[i] == null || !doors[i].gameObject.activeInHierarchy) continue;
+            if (doors[i].IsBroken) continue; // 既に入った扉は除外
 
-            Vector3 pos = goals[i].transform.position;
+            Vector3 pos = doors[i].transform.position;
             float required = CalculateRequiredOrthoSize(playerPos, pos, aspect);
             if (required < bestRequiredSize)
             {
@@ -182,15 +184,15 @@ public class CameraController : MonoBehaviour
                 found = true;
             }
         }
+        if (found) return true;
 
-        // 2. 未使用の中継地点（DoorBehaviour）を候補として調べる
-        DoorBehaviour[] doors = FindObjectsByType<DoorBehaviour>();
-        for (int i = 0; i < doors.Length; i++)
+        // 2. 扉が残っていなければ、ゴール（GoalJewelry）を映す
+        GoalJewelry[] goals = FindObjectsByType<GoalJewelry>();
+        for (int i = 0; i < goals.Length; i++)
         {
-            if (doors[i] == null || !doors[i].gameObject.activeInHierarchy) continue;
-            if (doors[i].IsBroken) continue; // 既に入った扉は除外
+            if (goals[i] == null || !goals[i].gameObject.activeInHierarchy) continue;
 
-            Vector3 pos = doors[i].transform.position;
+            Vector3 pos = goals[i].transform.position;
             float required = CalculateRequiredOrthoSize(playerPos, pos, aspect);
             if (required < bestRequiredSize)
             {
@@ -258,6 +260,7 @@ public class CameraController : MonoBehaviour
             hasCapturedZoomStart = true;
             zoomStartCameraPos = transform.position;
             zoomStartOrthoSize = cam.orthographicSize;
+            CreateRevealMarker();
         }
 
         Vector3 playerPos = player.position;
@@ -279,6 +282,102 @@ public class CameraController : MonoBehaviour
 
         transform.position = Vector3.Lerp(zoomStartCameraPos, desiredCameraPos, easedT) + CalculateShakeOffset();
         cam.orthographicSize = Mathf.Lerp(zoomStartOrthoSize, desiredOrthoSize, easedT);
+
+        UpdateRevealMarker();
+    }
+
+    [Header("ゲームオーバー時の目印")]
+    [Tooltip("映した扉（またはゴール）の位置に出す光る輪の色")]
+    [SerializeField] private Color revealMarkerColor = new Color(1f, 0.85f, 0.3f, 1f);
+    [Tooltip("光る輪の大きさ（画面の高さに対する割合）。カメラを引くほど輪も大きくなり、見失わない")]
+    [SerializeField] private float revealMarkerScreenRatio = 0.12f;
+
+    private Transform revealMarker;
+    private SpriteRenderer revealMarkerRenderer;
+    private Light revealMarkerLight;
+    private static Sprite revealRingSprite;
+
+    /// <summary>
+    /// 映す扉の位置に、光る輪とライトを出す。
+    /// 扉は土の中に埋まっていて、カメラを引いても見えないため、地形の手前に目印を置く。
+    /// </summary>
+    private void CreateRevealMarker()
+    {
+        if (revealMarker != null) return;
+
+        float frontX = VoxelTerrain.Instance != null ? VoxelTerrain.Instance.FrontWorldX : gameOverTargetWorldPos.x + 4f;
+
+        var go = new GameObject("GameOverRevealMarker");
+        go.transform.position = new Vector3(frontX, gameOverTargetWorldPos.y, gameOverTargetWorldPos.z);
+        go.transform.rotation = Quaternion.Euler(0f, -90f, 0f);
+        revealMarker = go.transform;
+
+        revealMarkerRenderer = go.AddComponent<SpriteRenderer>();
+        revealMarkerRenderer.sprite = GetRevealRingSprite();
+        revealMarkerRenderer.color = new Color(revealMarkerColor.r, revealMarkerColor.g, revealMarkerColor.b, 0f);
+
+        revealMarkerLight = go.AddComponent<Light>();
+        revealMarkerLight.type = LightType.Point;
+        revealMarkerLight.color = revealMarkerColor;
+        revealMarkerLight.range = 12f;
+        revealMarkerLight.intensity = 0f;
+        revealMarkerLight.shadows = LightShadows.None;
+    }
+
+    private void UpdateRevealMarker()
+    {
+        if (revealMarker == null) return;
+
+        // カメラを引き始めてから、ゆっくり浮かび上がらせる
+        float appear = Mathf.Clamp01((gameOverElapsed - gameOverZoomDelay) / Mathf.Max(0.01f, gameOverZoomDuration * 0.5f));
+        float pulse = 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 4f);
+
+        float size = Mathf.Max(4f, cam.orthographicSize * 2f * revealMarkerScreenRatio) * (0.95f + 0.1f * pulse);
+        revealMarker.localScale = new Vector3(size, size, 1f);
+
+        revealMarkerRenderer.color = new Color(revealMarkerColor.r, revealMarkerColor.g, revealMarkerColor.b, appear * pulse);
+        revealMarkerLight.range = size * 1.5f;
+        revealMarkerLight.intensity = 6f * appear * pulse;
+    }
+
+    private void OnDestroy()
+    {
+        if (revealMarker != null) Destroy(revealMarker.gameObject);
+    }
+
+    /// <summary>輪の形の光をコードで描く（中心は薄く、輪の部分が明るい）。</summary>
+    private static Sprite GetRevealRingSprite()
+    {
+        if (revealRingSprite != null) return revealRingSprite;
+
+        const int size = 128;
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            wrapMode = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Bilinear,
+        };
+
+        var pixels = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float u = (x + 0.5f) / size * 2f - 1f;
+                float v = (y + 0.5f) / size * 2f - 1f;
+                float r = Mathf.Sqrt(u * u + v * v);
+
+                float ring = Mathf.Clamp01(1f - Mathf.Abs(r - 0.78f) / 0.12f);
+                float glow = Mathf.Clamp01(1f - r) * 0.25f;
+                float a = Mathf.Clamp01(ring * ring + glow);
+
+                pixels[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255f));
+            }
+        }
+        tex.SetPixels32(pixels);
+        tex.Apply();
+
+        revealRingSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+        return revealRingSprite;
     }
 
     /// <summary>

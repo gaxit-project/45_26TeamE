@@ -6921,8 +6921,8 @@ MonoBehaviour:
   lookAheadMaxSpeed: 8
   lookAheadSmoothTime: 0.4
   gameOverZoomDelay: 0.4
-  gameOverZoomDuration: 1.6
-  gameOverHoldDuration: 1.5
+  gameOverZoomDuration: 3
+  gameOverHoldDuration: 2
   gameOverScreenPadding: 5
 --- !u!114 &258130703
 MonoBehaviour:
@@ -7508,8 +7508,8 @@ MonoBehaviour:
   lookAheadMaxSpeed: 8
   lookAheadSmoothTime: 0.4
   gameOverZoomDelay: 0.4
-  gameOverZoomDuration: 1.6
-  gameOverHoldDuration: 1.5
+  gameOverZoomDuration: 3
+  gameOverHoldDuration: 2
   gameOverScreenPadding: 5
 --- !u!114 &334186083
 MonoBehaviour:

@@ -169,6 +169,9 @@ public partial class VoxelTerrain : MonoBehaviour
     /// <summary>最下層の下にある、ジュエルが置かれた空間の天井の高さ（ワールド座標）。</summary>
     public float GoalAreaTopWorldY => transform.position.y + GoalThresholdY * blockSize;
 
+    /// <summary>地形のカメラ側（+X）の面より少し手前のX座標。地中の物の目印を、土に隠れないよう置くのに使う。</summary>
+    public float FrontWorldX => transform.position.x + thicknessX * blockSize + 0.5f;
+
     public event Action<int, int, byte> OnBlockChanged;
     public event Action<int, int> OnBlocksDestroyedByPlayer;
 

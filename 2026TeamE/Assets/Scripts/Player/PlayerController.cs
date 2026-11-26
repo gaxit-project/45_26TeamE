@@ -37,10 +37,21 @@ public class PlayerController : MonoBehaviour
     [SerializeField] float Speed = 5f;
     [SerializeField] float normalSpeed = 5f;
     [SerializeField] float dashSpeed = 10f;
-    [SerializeField] float jumpPower = 5f;
+
+    [Header("ジャンプ")]
+    [Tooltip("ボタンを押し続けたときの最高到達点の高さ（ワールド単位）")]
+    [SerializeField] float jumpHeight = 5f;
+    [Tooltip("押し続けたとき、最高到達点に着くまでの時間（秒）。小さいほど速く鋭いジャンプになる")]
+    [SerializeField] float jumpRiseTime = 0.4f;
+    [Tooltip("足場から離れた直後でも、この時間（秒）以内ならジャンプできる")]
+    [SerializeField] float coyoteTime = 0.1f;
+    [Tooltip("着地の少し前に押しても、この時間（秒）以内に着地すればジャンプする")]
+    [SerializeField] float jumpBufferTime = 0.12f;
 
     [Header("重力パラメータ")]
+    [Tooltip("落下中の重力の倍率")]
     [SerializeField] float fallMultiplier = 4f;
+    [Tooltip("上昇中にボタンを離したときの重力の倍率（小ジャンプ）")]
     [SerializeField] float lowJumpMultiplier = 3f;
 
     [Header("接地判定")]
@@ -262,20 +273,74 @@ public class PlayerController : MonoBehaviour
             Vector3 targetVelocity = moveDirection * Speed;
             rb.linearVelocity = new Vector3(targetVelocity.x, rb.linearVelocity.y, targetVelocity.z);
 
+            TryStartJump();
             ApplyCustomGravity();
         }
     }
 
+    /// <summary>ジャンプの初速。押し続けたとき jumpRiseTime 秒で jumpHeight に届く速さ。</summary>
+    private float JumpVelocity => 2f * jumpHeight / Mathf.Max(0.05f, jumpRiseTime);
+
+    /// <summary>押し続けて上昇している間にかける重力の大きさ。</summary>
+    private float RiseGravity => 2f * jumpHeight / Mathf.Pow(Mathf.Max(0.05f, jumpRiseTime), 2f);
+
+    /// <summary>
+    /// 重力を場面ごとに強める。
+    /// </summary>
+    /// <remarks>
+    /// 以前は押し続けている間は通常の重力（9.81）だけで、上昇に1秒、落下もゆっくりで、
+    /// テンポよく掘っている途中のジャンプがふんわり間延びしていた。
+    /// 上昇中は jumpRiseTime で頂点に着く強い重力、離したら小ジャンプ用、落下中は押していても速く落とす。
+    /// </remarks>
     private void ApplyCustomGravity()
     {
-        if (rb.linearVelocity.y < 0 && !isJumpPressed)
+        float vy = rb.linearVelocity.y;
+        float baseGravity = Mathf.Abs(Physics.gravity.y);
+        if (baseGravity < 0.001f) return;
+
+        float multiplier;
+        if (vy > 0f)
         {
-            rb.linearVelocity += Vector3.up * Physics.gravity.y * (fallMultiplier - 1) * Time.fixedDeltaTime;
+            multiplier = isJumpPressed ? RiseGravity / baseGravity : lowJumpMultiplier;
         }
-        else if (rb.linearVelocity.y > 0 && !isJumpPressed)
+        else if (vy < 0f)
         {
-            rb.linearVelocity += Vector3.up * Physics.gravity.y * (lowJumpMultiplier - 1) * Time.fixedDeltaTime;
+            multiplier = fallMultiplier;
         }
+        else
+        {
+            return;
+        }
+
+        rb.linearVelocity += Vector3.up * Physics.gravity.y * (multiplier - 1f) * Time.fixedDeltaTime;
+    }
+
+    private const float JumpGroundIgnoreTime = 0.15f;
+    private float lastGroundedTime = -999f;
+    private float lastJumpPressedTime = -999f;
+    private float lastJumpTime = -999f;
+
+    /// <summary>
+    /// 先行入力（着地直前の押下）とコヨーテタイム（足場を離れた直後）を許して、ジャンプを始める。
+    /// </summary>
+    /// <remarks>
+    /// 初速は力を加えるのではなく速度を直接設定する。落下中の速度が残っていても、
+    /// 毎回同じ高さ・同じ速さで跳べるようにするため。
+    /// </remarks>
+    private void TryStartJump()
+    {
+        float now = Time.time;
+        if (now - lastJumpPressedTime > jumpBufferTime) return;
+        if (now - lastGroundedTime > coyoteTime) return;
+        if (now - lastJumpTime < JumpGroundIgnoreTime) return;
+
+        Vector3 v = rb.linearVelocity;
+        rb.linearVelocity = new Vector3(v.x, JumpVelocity, v.z);
+
+        lastJumpTime = now;
+        lastJumpPressedTime = -999f;
+        lastGroundedTime = -999f;
+        isGround = false;
     }
 
     void Update()
@@ -359,6 +424,13 @@ public class PlayerController : MonoBehaviour
     {
         Vector3 boxCenter = transform.position + groundBoxOffset;
         isGround = Physics.CheckBox(boxCenter, groundBoxExtents, Quaternion.identity, landLayer);
+
+        // 跳んだ直後は、まだ足元の判定箱が地面に触れていても接地扱いにしない（二段ジャンプ防止）
+        if (Time.time - lastJumpTime < JumpGroundIgnoreTime)
+        {
+            isGround = false;
+        }
+        if (isGround) lastGroundedTime = Time.time;
     }
 
     private void PerformDash()
@@ -519,19 +591,10 @@ public class PlayerController : MonoBehaviour
 
             isJumpPressed = true;
 
-            if (isGround)
-            {
-                rb.AddForce(transform.up * jumpPower, ForceMode.Impulse);
-                isGround = false;
-            }
-            else
-            {
-                // 空中でジェットパックを作動させた瞬間、落下中なら速度をリセットして即座に浮上できるようにする
-                if (rb.linearVelocity.y < 0)
-                {
-                    rb.linearVelocity = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
-                }
-            }
+            // 実際に跳ぶのは FixedUpdate の TryStartJump。
+            // ジェットパック削除前は、空中で押すと落下速度を 0 にしていたため、
+            // 着地直前に押すと空中で一瞬止まって「詰まる」原因になっていた。
+            lastJumpPressedTime = Time.time;
         }
         else if (context.canceled)
         {
