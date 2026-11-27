@@ -130,6 +130,25 @@ public class ShoppingManager : MonoBehaviour
     [SerializeField] private Color activeStarColor = Color.white;
     [SerializeField] private Color inactiveStarColor = new Color(0.3f, 0.3f, 0.3f, 1f);
 
+    [Header("おすすめ表示")]
+    [Tooltip("基本のおすすめ。買えるあいだはこの強化に「おすすめ！」を付ける")]
+    [SerializeField] private string recommendedItemName = UpgradeManager.DRILL;
+    [SerializeField] private string recommendLabel = "おすすめ！";
+    [Tooltip("文字の色")]
+    [SerializeField] private Color recommendTextColor = new Color(1f, 0.42f, 0.2f, 1f);
+    [Tooltip("文字のふちの色。背景が無いので、ボタンの色に埋もれないようふちを付ける")]
+    [SerializeField] private Color recommendOutlineColor = new Color(0.15f, 0.08f, 0.02f, 1f);
+    [Tooltip("文字の表示枠の大きさ（幅・高さ）")]
+    [SerializeField] private Vector2 recommendBadgeSize = new Vector2(100f, 26f);
+    [Tooltip("文字の最大サイズ。枠に収まるよう、これ以下で自動調整される")]
+    [SerializeField] private float recommendFontSizeMax = 15f;
+    [Tooltip("ボタンの左上の角からのずらし量（右・上）")]
+    [SerializeField] private Vector2 recommendBadgeOffset = new Vector2(4f, 0f);
+
+    /// <summary>強化ごとの「おすすめ！」バッジ。ボタンの子としてコードで作る。</summary>
+    private readonly Dictionary<ShopItem, GameObject> recommendBadges = new Dictionary<ShopItem, GameObject>();
+    private ShopItem recommendedItem;
+
     private bool isInitialized = false;
 
     /// <summary>ショップ画面が開いているかどうか</summary>
@@ -270,6 +289,8 @@ public class ShoppingManager : MonoBehaviour
         {
             videoPlayer.timeReference = VideoTimeReference.Freerun;
         }
+
+        CreateRecommendBadges();
     }
 
 
@@ -776,5 +797,133 @@ public class ShoppingManager : MonoBehaviour
         {
             RefreshUI(item);
         }
+
+        UpdateRecommendation();
+    }
+
+    private void Update()
+    {
+        // 時間停止中でも目に留まるよう、実時間でゆっくり拡大縮小させる
+        if (!isShopOpen || recommendedItem == null) return;
+        if (!recommendBadges.TryGetValue(recommendedItem, out GameObject badge) || badge == null) return;
+
+        float s = 1f + 0.06f * Mathf.Sin(Time.unscaledTime * 5f);
+        badge.transform.localScale = new Vector3(s, s, 1f);
+    }
+
+    /// <summary>その強化を、いま買えるか（最大レベルではなく、所持金が足りている）。</summary>
+    private bool CanBuyNow(ShopItem item)
+    {
+        if (item == null || item.currentLevel >= item.maxLevel) return false;
+        if (item.buyButton == null || !item.buyButton.gameObject.activeSelf) return false;
+
+        MoneyManager mm = MoneyManager.Instance;
+        return mm != null && mm.GetMoney() >= item.CurrentPrice;
+    }
+
+    /// <summary>
+    /// 「おすすめ！」を付ける強化を選び直す。
+    /// </summary>
+    /// <remarks>
+    /// 何を買えばいいか分からない人向けに、基本は掘る速さが一番効くドリルを勧める。
+    /// ドリルが最大レベルかお金が足りないときは、買えない物を勧めないよう、
+    /// いま買える物の中でレベルが一番低い物（同じなら安い物）に付ける。買える物が無ければ出さない。
+    /// </remarks>
+    private void UpdateRecommendation()
+    {
+        ShopItem best = null;
+
+        foreach (var item in shopItems)
+        {
+            if (item.itemName == recommendedItemName && CanBuyNow(item))
+            {
+                best = item;
+                break;
+            }
+        }
+
+        if (best == null)
+        {
+            foreach (var item in shopItems)
+            {
+                if (!CanBuyNow(item)) continue;
+                if (best == null
+                    || item.currentLevel < best.currentLevel
+                    || (item.currentLevel == best.currentLevel && item.CurrentPrice < best.CurrentPrice))
+                {
+                    best = item;
+                }
+            }
+        }
+
+        recommendedItem = best;
+
+        foreach (var pair in recommendBadges)
+        {
+            if (pair.Value == null) continue;
+            bool show = pair.Key == best;
+            if (pair.Value.activeSelf != show) pair.Value.SetActive(show);
+            if (!show) pair.Value.transform.localScale = Vector3.one;
+        }
+    }
+
+    /// <summary>
+    /// 各強化のボタンの上端に「おすすめ！」バッジを作っておく（最初は非表示）。
+    /// プレハブを用意しなくて済むよう、コードで作る。
+    /// </summary>
+    private void CreateRecommendBadges()
+    {
+        TMP_FontAsset font = FindFontForLabel(recommendLabel);
+
+        foreach (var item in shopItems)
+        {
+            if (item.buyButton == null || recommendBadges.ContainsKey(item)) continue;
+
+            var badge = new GameObject("RecommendBadge", typeof(RectTransform));
+            var rect = (RectTransform)badge.transform;
+            rect.SetParent(item.buyButton.transform, false);
+            // ボタンの左上の角に、上端をまたぐように置く
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0f, 0.5f);
+            rect.sizeDelta = recommendBadgeSize;
+            rect.anchoredPosition = recommendBadgeOffset;
+
+            // 背景は付けず、文字だけ。ボタンの色に埋もれないよう、ふちを付ける。
+            var label = badge.AddComponent<TextMeshProUGUI>();
+            if (font != null) label.font = font;
+            label.text = recommendLabel;
+            label.color = recommendTextColor;
+            label.fontStyle = FontStyles.Bold;
+            label.alignment = TextAlignmentOptions.Left;
+            label.enableAutoSizing = true;
+            label.fontSizeMin = 10f;
+            label.fontSizeMax = recommendFontSizeMax;
+            label.raycastTarget = false;
+            label.outlineColor = recommendOutlineColor;
+            label.outlineWidth = 0.25f;
+
+            // ボタンの他の部品より手前に描く
+            rect.SetAsLastSibling();
+            badge.SetActive(false);
+            recommendBadges[item] = badge;
+        }
+
+        UpdateRecommendation();
+    }
+
+    /// <summary>ショップ内の文字のうち、指定した文字列（日本語）を表示できるフォントを探す。</summary>
+    private TMP_FontAsset FindFontForLabel(string text)
+    {
+        if (shopPanelRoot == null) return null;
+
+        TMP_FontAsset fallback = null;
+        foreach (var t in shopPanelRoot.GetComponentsInChildren<TMP_Text>(true))
+        {
+            if (t.font == null) continue;
+            if (fallback == null) fallback = t.font;
+            if (t.font.HasCharacters(text, out uint[] _, true, true)) return t.font;
+        }
+        return fallback;
     }
 }

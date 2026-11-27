@@ -24,7 +24,8 @@ public sealed class DebugStatsOverlay : MonoBehaviour
 
     private enum Corner { TopRight, TopLeft, Hidden }
 
-    private Corner corner = Corner.TopRight;
+    // 発表や試遊で映り込まないよう、最初は表示しない。必要なときに F8 で出す。
+    private Corner corner = Corner.Hidden;
 
     private float windowStart;
     private int framesInWindow;
