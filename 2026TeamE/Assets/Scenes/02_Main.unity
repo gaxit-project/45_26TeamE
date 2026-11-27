@@ -1722,7 +1722,6 @@ MonoBehaviour:
   doorBandChunks: 5
   allowDoorsInGoalZone: 1
   goalTreasurePrefab: {fileID: 1077105864719006209, guid: b4772b1639a0c7c4987021315b83b0ff, type: 3}
-  goalChamberRadius: 15
   hardnessScale: 0.3
 --- !u!4 &221685966
 Transform:
@@ -6924,6 +6923,8 @@ MonoBehaviour:
   gameOverZoomDuration: 3
   gameOverHoldDuration: 2
   gameOverScreenPadding: 5
+  revealMarkerColor: {r: 1, g: 0.85, b: 0.3, a: 1}
+  revealMarkerScreenRatio: 0.12
 --- !u!114 &258130703
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -7511,6 +7512,8 @@ MonoBehaviour:
   gameOverZoomDuration: 3
   gameOverHoldDuration: 2
   gameOverScreenPadding: 5
+  revealMarkerColor: {r: 1, g: 0.85, b: 0.3, a: 1}
+  revealMarkerScreenRatio: 0.12
 --- !u!114 &334186083
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -8566,7 +8569,10 @@ MonoBehaviour:
   Speed: 2
   normalSpeed: 10
   dashSpeed: 6
-  jumpPower: 20
+  jumpHeight: 5
+  jumpRiseTime: 0.4
+  coyoteTime: 0.1
+  jumpBufferTime: 0.12
   fallMultiplier: 10
   lowJumpMultiplier: 20
   landLayer:
@@ -9383,6 +9389,20 @@ MonoBehaviour:
     descriptionImage: {fileID: 0}
     currentLevelText: {fileID: 19340509}
     currentLevel: 0
+    drillTarget: {fileID: 2047399290}
+    drillLevelColors:
+    - {r: 0.4716981, g: 0.4716981, b: 0.4716981, a: 0}
+    - {r: 0.75803375, g: 0.7610062, b: 0.734682, a: 0}
+    - {r: 0.6289307, g: 0.6197787, b: 0.37379837, a: 0}
+    - {r: 0.6603774, g: 0.62987906, b: 0.31357536, a: 0}
+    - {r: 0.72955966, g: 0.7172437, b: 0.29136494, a: 0}
+    - {r: 0.72955966, g: 0.70840305, b: 0.25006905, a: 0}
+    - {r: 0.7798742, g: 0.77537936, b: 0.2231714, a: 0}
+    - {r: 0.8301887, g: 0.8276087, b: 0.19057779, a: 0}
+    - {r: 0.8826637, g: 0.9056604, b: 0.10537542, a: 0}
+    - {r: 0.985857, g: 1, b: 0, a: 0}
+    drillBaseScale: {x: 0.01, y: 0.01, z: 0.01}
+    drillScaleMultiplier: 1.4
   - itemName: Sonar
     buyButton: {fileID: 0}
     priceText: {fileID: 0}
@@ -9402,6 +9422,10 @@ MonoBehaviour:
     descriptionImage: {fileID: 0}
     currentLevelText: {fileID: 1057360235}
     currentLevel: 0
+    drillTarget: {fileID: 0}
+    drillLevelColors: []
+    drillBaseScale: {x: 1, y: 1, z: 1}
+    drillScaleMultiplier: 1.2
   - itemName: Rader
     buyButton: {fileID: 0}
     priceText: {fileID: 0}
@@ -9421,6 +9445,10 @@ MonoBehaviour:
     descriptionImage: {fileID: 0}
     currentLevelText: {fileID: 1561087996}
     currentLevel: 0
+    drillTarget: {fileID: 0}
+    drillLevelColors: []
+    drillBaseScale: {x: 1, y: 1, z: 1}
+    drillScaleMultiplier: 1.2
   - itemName: Jet
     buyButton: {fileID: 0}
     priceText: {fileID: 0}
@@ -9444,6 +9472,10 @@ MonoBehaviour:
     descriptionImage: {fileID: 0}
     currentLevelText: {fileID: 1649589122}
     currentLevel: 0
+    drillTarget: {fileID: 0}
+    drillLevelColors: []
+    drillBaseScale: {x: 1, y: 1, z: 1}
+    drillScaleMultiplier: 1.2
   descriptionText: {fileID: 0}
   videoPlayer: {fileID: 891926440}
   purchaseEffectPrefab: {fileID: 0}
@@ -9460,6 +9492,13 @@ MonoBehaviour:
   cannotBuyColor: {r: 1, g: 0.47484267, b: 0.47484267, a: 1}
   activeStarColor: {r: 1, g: 1, b: 1, a: 1}
   inactiveStarColor: {r: 0.3, g: 0.3, b: 0.3, a: 1}
+  recommendedItemName: Drill
+  recommendLabel: "\u304A\u3059\u3059\u3081\uFF01"
+  recommendTextColor: {r: 1, g: 0.42, b: 0.2, a: 1}
+  recommendOutlineColor: {r: 0.15, g: 0.08, b: 0.02, a: 1}
+  recommendBadgeSize: {x: 100, y: 26}
+  recommendFontSizeMax: 15
+  recommendBadgeOffset: {x: 4, y: 0}
 --- !u!4 &723599458
 Transform:
   m_ObjectHideFlags: 0

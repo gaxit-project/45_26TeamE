@@ -42,6 +42,20 @@ public class ShoppingManager : MonoBehaviour
 
         [HideInInspector] public int currentLevel = 1;
 
+        [Header("Drillの見た目設定（itemNameがDrillのときのみ使用）")]
+        [Tooltip("Drillのレベルに応じて色とサイズを変更する対象オブジェクト")]
+        public GameObject drillTarget;
+
+        [Tooltip("Drillのレベルごとの色。要素0がLv.1、要素1がLv.2です")]
+        public Color[] drillLevelColors;
+
+        [Tooltip("Drillの初期サイズ")]
+        public Vector3 drillBaseScale = Vector3.one;
+
+        [Tooltip("1レベル上がるごとのサイズ倍率。例：1.2なら毎回1.2倍")]
+        [Min(0.01f)]
+        public float drillScaleMultiplier = 1.2f;
+
         public int CurrentPrice
         {
             get
@@ -245,6 +259,7 @@ public class ShoppingManager : MonoBehaviour
         {
             var item = shopItems[i];
             item.currentLevel = UpgradeManager.GetLevel(item.itemName);
+            UpdateDrillVisual(item);
 
             ShopItem target = item;
             int index = i;
@@ -593,6 +608,7 @@ public class ShoppingManager : MonoBehaviour
         {
             var item = shopItems[i];
             item.currentLevel = UpgradeManager.GetLevel(item.itemName);
+            UpdateDrillVisual(item);
             RefreshUI(item);
         }
 
@@ -670,6 +686,9 @@ public class ShoppingManager : MonoBehaviour
             UpgradeManager.IncreaseLevel(item.itemName);
             item.currentLevel = UpgradeManager.GetLevel(item.itemName);
 
+            // itemNameがDrillのShopItemだけ、レベルに応じて見た目を更新する
+            UpdateDrillVisual(item);
+
             UpdateAllButtons();
             UpdateItemDescription(item);
             UpdateTotalMoneyText();
@@ -678,6 +697,45 @@ public class ShoppingManager : MonoBehaviour
         else
         {
             SoundManager.Instance?.PlaySE("つるはしで掘る3");
+        }
+    }
+
+    /// <summary>
+    /// itemNameがUpgradeManager.DRILLと一致するShopItemだけ、
+    /// 現在のDrillレベルに応じて対象オブジェクトの色とサイズを変更する。
+    /// </summary>
+    private void UpdateDrillVisual(ShopItem item)
+    {
+        if (item == null) return;
+
+        // ShopItemのitemNameがDrillとして登録された名前と一致しない場合は何もしない
+        if (!string.Equals(item.itemName, UpgradeManager.DRILL, System.StringComparison.Ordinal))
+            return;
+
+        if (item.drillTarget == null)
+        {
+            Debug.LogWarning("[ShoppingManager] Drillの見た目変更対象(drillTarget)が設定されていません。", this);
+            return;
+        }
+
+        int level = Mathf.Max(1, item.currentLevel);
+
+        // サイズ：Lv.1を基準に、レベルが1上がるごとに倍率を掛ける
+        float multiplier = Mathf.Max(0.01f, item.drillScaleMultiplier);
+        float scale = Mathf.Pow(multiplier, level - 1);
+        item.drillTarget.transform.localScale = item.drillBaseScale * scale;
+
+        // 色：配列の0番目がLv.1、1番目がLv.2 ...
+        if (item.drillLevelColors == null || item.drillLevelColors.Length == 0)
+            return;
+
+        int colorIndex = Mathf.Clamp(level - 1, 0, item.drillLevelColors.Length - 1);
+        Renderer[] renderers = item.drillTarget.GetComponentsInChildren<Renderer>(true);
+
+        foreach (Renderer targetRenderer in renderers)
+        {
+            if (targetRenderer == null) continue;
+            targetRenderer.material.color = item.drillLevelColors[colorIndex];
         }
     }
 
