@@ -63,9 +63,20 @@ public partial class VoxelTerrain
     private const int DemoReservedHalfWidth = 46;
     private const int DemoReservedDepth = 126;
 
-    /// <summary>「初めは硬い地面がほとんどない」ように、この範囲の硬いブロックを土にする。</summary>
-    private const int DemoSoftHalfWidth = 36;
-    private const int DemoSoftDepth = 70;
+    /// <summary>
+    /// ④の爆発後の宝箱（dy = -44）あたりから下の深さ。
+    /// ここより上は「初めは硬い地面がほとんどない」土の地面にし、
+    /// ここより下は「ほとんど石（少しだけ土が混じる自然な地面）」に変えて、
+    /// ショップ前の「このままだと掘りづらい」→「ショップで強化して快適！」を体験できるようにする。
+    /// </summary>
+    private const int DemoStoneStartDepth = 44;
+    private const int DemoStoneEndDepth = 126;
+    private const float DemoStoneTransitionWorld = 3.5f;
+    private const float DemoStoneWaveWorld = 2.0f;
+    private const float DemoStoneNoiseScale = 0.12f;
+
+    /// <summary>石になる割合を決めるノイズしきい値（0〜1）。小さいほど石が多くなる（0.32 で約85%が石、残りが土の塊）。</summary>
+    private const float DemoStoneNoiseThreshold = 0.32f;
 
     private bool demoLayoutActive;
     private Vector3Int demoStart;
@@ -86,7 +97,8 @@ public partial class VoxelTerrain
     }
 
     /// <summary>
-    /// 地形を作った直後（メッシュを作る前）に呼ぶ。最初の道のりを土にし、置く場所のまわりを埋めておく。
+    /// 地形を作った直後（メッシュを作る前）に呼ぶ。
+    /// 序盤（dy > -44 付近）を土にし、④の宝箱（dy = -44）あたりから下を自然な石メインの地面にする。
     /// </summary>
     private void PrepareDemoTerrain(Vector3Int startPoint)
     {
@@ -94,31 +106,57 @@ public partial class VoxelTerrain
         if (!demoLayoutActive) return;
         demoStart = startPoint;
 
-        int softDepth = DemoToBlocks(DemoSoftDepth);
-        int softHalfWidth = DemoToBlocks(DemoSoftHalfWidth);
-        for (int y = startPoint.y - softDepth; y <= startPoint.y; y++)
-        {
-            for (int z = startPoint.z - softHalfWidth; z <= startPoint.z + softHalfWidth; z++)
-            {
-                for (int x = 0; x < thicknessX; x++)
-                {
-                    if (!IsInside(x, y, z)) continue;
-                    byte b = mapData[x, y, z];
-                    if (b == (byte)BlockType.Stone || b == (byte)BlockType.HardRock
-                        || b == (byte)BlockType.Quartzite || b == (byte)BlockType.Ore)
-                    {
-                        mapData[x, y, z] = (byte)BlockType.Dirt;
-                    }
-                }
-            }
-        }
-
-        // 置く場所が空洞に面していると最初から見えてしまうので、まわりを土で埋める
+        // 置く場所が空洞に面していると最初から見えてしまうので、先にまわりを埋めておく
         foreach (DemoPlacement p in DemoItems)
         {
             FillAroundWithDirt(startPoint.y + DemoToBlocks(p.Dy), startPoint.z + DemoToBlocks(p.Dz), Mathf.Max(1, itemBurialMargin));
         }
         FillAroundWithDirt(startPoint.y + DemoToBlocks(DemoDoorDy), startPoint.z + DemoToBlocks(DemoDoorDz), Mathf.Max(1, doorBurialMargin));
+
+        int halfWidth = DemoToBlocks(DemoReservedHalfWidth);
+        int stoneStartY = startPoint.y - DemoToBlocks(DemoStoneStartDepth);
+        int stoneEndY = Mathf.Max(GoalThresholdY, startPoint.y - DemoToBlocks(DemoStoneEndDepth));
+        float transitionBlocks = Mathf.Max(1f, DemoToBlocks(DemoStoneTransitionWorld));
+        float waveAmplitudeBlocks = DemoToBlocks(DemoStoneWaveWorld);
+
+        for (int z = startPoint.z - halfWidth; z <= startPoint.z + halfWidth; z++)
+        {
+            // 境目が一直線にならないよう、横位置（z）ごとにパーリンノイズで高さを揺らす
+            float waveNoise = Mathf.PerlinNoise(z * 0.08f + DemoMode.Seed * 0.1f, DemoMode.Seed * 0.23f);
+            float boundaryY = stoneStartY + (waveNoise - 0.5f) * 2f * waveAmplitudeBlocks;
+
+            for (int y = stoneEndY; y <= startPoint.y; y++)
+            {
+                float depthBelowBoundary = boundaryY - y;
+                byte targetBlock;
+
+                if (depthBelowBoundary <= -transitionBlocks)
+                {
+                    // ④の宝箱より上の序盤エリア：すべて土にする
+                    targetBlock = (byte)BlockType.Dirt;
+                }
+                else
+                {
+                    // ④の宝箱（dy = -44）付近〜下のエリア：自然に少しだけ土が混じる「ほとんど石」の地層
+                    float t = Mathf.Clamp01((depthBelowBoundary + transitionBlocks) / (transitionBlocks * 1.5f));
+                    float threshold = Mathf.Lerp(0.85f, DemoStoneNoiseThreshold, t);
+                    float patchNoise = Mathf.PerlinNoise(
+                        z * DemoStoneNoiseScale + DemoMode.Seed * 0.17f,
+                        y * DemoStoneNoiseScale + DemoMode.Seed * 0.31f);
+
+                    targetBlock = patchNoise >= threshold ? (byte)BlockType.Stone : (byte)BlockType.Dirt;
+                }
+
+                for (int x = 0; x < thicknessX; x++)
+                {
+                    if (!IsInside(x, y, z)) continue;
+                    byte b = mapData[x, y, z];
+                    if (b == (byte)BlockType.Air || b == (byte)BlockType.Bedrock || b == (byte)BlockType.Boundary) continue;
+
+                    mapData[x, y, z] = targetBlock;
+                }
+            }
+        }
     }
 
     private void FillAroundWithDirt(int centerY, int centerZ, int margin)

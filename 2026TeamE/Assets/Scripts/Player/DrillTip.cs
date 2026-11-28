@@ -71,7 +71,7 @@ public class DrillTip : MonoBehaviour
         get
         {
             int drillLevel = UpgradeManager.GetLevel(UpgradeManager.DRILL);
-            float speedBonus = (drillLevel - 1) * 0.02f;
+            float speedBonus = (drillLevel - 1) * 0.04f;
             return Mathf.Max(0.02f, baseDrillInterval - speedBonus);
         }
     }

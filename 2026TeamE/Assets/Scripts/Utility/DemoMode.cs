@@ -27,7 +27,7 @@ public static class DemoMode
     public const float StageHeightScale = 0.5f;
 
     /// <summary>制限時間（秒）。扉に入って時間が戻るときも、この値まで戻る。</summary>
-    public const float TimeLimit = 180f;
+    public const float TimeLimit = 120f;
 
     /// <summary>最初に持たせるお金。ドリル強化1回分。</summary>
     public const int StartMoney = 50000;
