@@ -246,6 +246,7 @@ public partial class VoxelTerrain
         int minZ = centerZ - halfWidth + doorEdgeMarginZ;
         int maxZ = centerZ + halfWidth - doorEdgeMarginZ;
         if (z < minZ || z > maxZ) return false;
+        if (IsDemoReserved(y, z)) return false;
 
         return IsFullyBuried(DoorX, y, z);
     }

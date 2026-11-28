@@ -36,6 +36,7 @@ public partial class VoxelTerrain
 
             yield return FillTerrainRoutine(rnd, startPoint, budget);
             yield return RemoveIsolatedBlocksRoutine(budget);
+            PrepareDemoTerrain(startPoint);
 
             ApplyTerrainOrigin();
             ComputeMeshZRanges();
@@ -44,6 +45,7 @@ public partial class VoxelTerrain
 
             SpawnZoneItems(rnd);
             SpawnDoors(rnd);
+            SpawnDemoLayout();
             TeleportPlayerToStart(startPoint.x, startPoint.y, startPoint.z);
             ClearBlocksAroundPlayer();
         }

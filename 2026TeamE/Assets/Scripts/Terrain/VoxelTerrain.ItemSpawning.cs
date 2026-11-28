@@ -170,6 +170,7 @@ public partial class VoxelTerrain
             int z = rnd.Next(area.MinZ, area.MaxZ + 1);
 
             if (!IsInside(x, y, z) || !IsDiggable(mapData[x, y, z])) continue;
+            if (IsDemoReserved(y, z)) continue;
             if (!IsBuriedForItem(x, y, z)) continue;
 
             coord = new Vector3Int(x, y, z);
