@@ -79,6 +79,11 @@ public partial class VoxelTerrain
 
     private void SpawnItemsInZone(int zoneIndex, int bottomY, int topY, System.Random rnd, bool spawnBombs)
     {
+        // 実機プレイ用モードは、台本どおりに置いた物（VoxelTerrain.Demo.cs）だけにする。
+        // ランダムな宝箱や爆弾がレーダーやソナーに反応すると、説明の邪魔になるため。
+        // ゴールのジュエルは SpawnGoalTreasure で別に置くので、ここで止めても残る。
+        if (demoLayoutActive) return;
+
         var area = new SpawnArea(this, zoneIndex, bottomY, topY);
         if (area.IsEmpty) return;
 
