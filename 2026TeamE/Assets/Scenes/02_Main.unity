@@ -9391,18 +9391,21 @@ MonoBehaviour:
     currentLevel: 0
     drillTarget: {fileID: 2047399290}
     drillLevelColors:
-    - {r: 0.4716981, g: 0.4716981, b: 0.4716981, a: 0}
-    - {r: 0.75803375, g: 0.7610062, b: 0.734682, a: 0}
-    - {r: 0.6289307, g: 0.6197787, b: 0.37379837, a: 0}
-    - {r: 0.6603774, g: 0.62987906, b: 0.31357536, a: 0}
-    - {r: 0.72955966, g: 0.7172437, b: 0.29136494, a: 0}
-    - {r: 0.72955966, g: 0.70840305, b: 0.25006905, a: 0}
-    - {r: 0.7798742, g: 0.77537936, b: 0.2231714, a: 0}
-    - {r: 0.8301887, g: 0.8276087, b: 0.19057779, a: 0}
-    - {r: 0.8826637, g: 0.9056604, b: 0.10537542, a: 0}
-    - {r: 0.985857, g: 1, b: 0, a: 0}
+    - {r: 0.55, g: 0.55, b: 0.55, a: 1}
+    - {r: 0.8, g: 0.5, b: 0.25, a: 1}
+    - {r: 0.75, g: 0.85, b: 0.95, a: 1}
+    - {r: 0.2, g: 0.85, b: 0.3, a: 1}
+    - {r: 0.1, g: 0.85, b: 0.95, a: 1}
+    - {r: 0.15, g: 0.4, b: 1, a: 1}
+    - {r: 0.65, g: 0.25, b: 1, a: 1}
+    - {r: 1, g: 0.25, b: 0.75, a: 1}
+    - {r: 1, g: 0.15, b: 0.1, a: 1}
+    - {r: 1, g: 0.8, b: 0.1, a: 1}
+    extraDrillTargets:
+    - {fileID: 1611791302}
     drillBaseScale: {x: 0.01, y: 0.01, z: 0.01}
-    drillScaleMultiplier: 1.4
+    drillMaxScaleMultiplier: 1.5
+    drillMaxEmission: 0.6
   - itemName: Sonar
     buyButton: {fileID: 0}
     priceText: {fileID: 0}
@@ -9424,8 +9427,10 @@ MonoBehaviour:
     currentLevel: 0
     drillTarget: {fileID: 0}
     drillLevelColors: []
+    extraDrillTargets: []
     drillBaseScale: {x: 1, y: 1, z: 1}
-    drillScaleMultiplier: 1.2
+    drillMaxScaleMultiplier: 1.5
+    drillMaxEmission: 0.6
   - itemName: Rader
     buyButton: {fileID: 0}
     priceText: {fileID: 0}
@@ -9447,8 +9452,10 @@ MonoBehaviour:
     currentLevel: 0
     drillTarget: {fileID: 0}
     drillLevelColors: []
+    extraDrillTargets: []
     drillBaseScale: {x: 1, y: 1, z: 1}
-    drillScaleMultiplier: 1.2
+    drillMaxScaleMultiplier: 1.5
+    drillMaxEmission: 0.6
   - itemName: Jet
     buyButton: {fileID: 0}
     priceText: {fileID: 0}
@@ -9474,8 +9481,10 @@ MonoBehaviour:
     currentLevel: 0
     drillTarget: {fileID: 0}
     drillLevelColors: []
+    extraDrillTargets: []
     drillBaseScale: {x: 1, y: 1, z: 1}
-    drillScaleMultiplier: 1.2
+    drillMaxScaleMultiplier: 1.5
+    drillMaxEmission: 0.6
   descriptionText: {fileID: 0}
   videoPlayer: {fileID: 891926440}
   purchaseEffectPrefab: {fileID: 0}
@@ -24543,6 +24552,11 @@ PrefabInstance:
       addedObject: {fileID: 1614990108}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 246a33a8115d16d44adf1a02488876bd, type: 3}
+--- !u!1 &1611791302 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 246a33a8115d16d44adf1a02488876bd, type: 3}
+  m_PrefabInstance: {fileID: 1611791300}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &1611791301 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 246a33a8115d16d44adf1a02488876bd, type: 3}

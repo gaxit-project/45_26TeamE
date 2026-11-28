@@ -49,12 +49,19 @@ public class ShoppingManager : MonoBehaviour
         [Tooltip("Drillのレベルごとの色。要素0がLv.1、要素1がLv.2です")]
         public Color[] drillLevelColors;
 
-        [Tooltip("Drillの初期サイズ")]
+        [Tooltip("ショップ内のキャラなど、同じ見た目変更を適用する追加のDrillオブジェクト（サイズは各オブジェクトの初期サイズ基準）")]
+        public GameObject[] extraDrillTargets;
+
+        [Tooltip("Drillの初期サイズ（drillTarget用）")]
         public Vector3 drillBaseScale = Vector3.one;
 
-        [Tooltip("1レベル上がるごとのサイズ倍率。例：1.2なら毎回1.2倍")]
-        [Min(0.01f)]
-        public float drillScaleMultiplier = 1.2f;
+        [Tooltip("最大レベル時のサイズ倍率。Lv.1→最大レベルで1倍→この倍率まで均等に大きくなる。例：1.5なら最大で1.5倍")]
+        [Min(1f)]
+        public float drillMaxScaleMultiplier = 1.5f;
+
+        [Tooltip("最大レベル時の発光の強さ（0で発光なし）。レベルに応じて0→この値まで強くなる")]
+        [Min(0f)]
+        public float drillMaxEmission = 0.6f;
 
         public int CurrentPrice
         {
@@ -715,27 +722,70 @@ public class ShoppingManager : MonoBehaviour
         if (item.drillTarget == null)
         {
             Debug.LogWarning("[ShoppingManager] Drillの見た目変更対象(drillTarget)が設定されていません。", this);
-            return;
         }
 
         int level = Mathf.Max(1, item.currentLevel);
 
-        // サイズ：Lv.1を基準に、レベルが1上がるごとに倍率を掛ける
-        float multiplier = Mathf.Max(0.01f, item.drillScaleMultiplier);
-        float scale = Mathf.Pow(multiplier, level - 1);
-        item.drillTarget.transform.localScale = item.drillBaseScale * scale;
+        // 成長度合い：Lv.1で0、最大レベルで1
+        float t = item.maxLevel > 1 ? Mathf.Clamp01((level - 1f) / (item.maxLevel - 1f)) : 1f;
 
-        // 色：配列の0番目がLv.1、1番目がLv.2 ...
-        if (item.drillLevelColors == null || item.drillLevelColors.Length == 0)
-            return;
+        // サイズ：Lv.1の1倍から最大レベルのdrillMaxScaleMultiplier倍まで均等に大きくする（指数的に巨大化しない）
+        float scale = Mathf.Lerp(1f, Mathf.Max(1f, item.drillMaxScaleMultiplier), t);
 
-        int colorIndex = Mathf.Clamp(level - 1, 0, item.drillLevelColors.Length - 1);
-        Renderer[] renderers = item.drillTarget.GetComponentsInChildren<Renderer>(true);
-
-        foreach (Renderer targetRenderer in renderers)
+        // 色：配列の0番目がLv.1、1番目がLv.2 ...（アルファは常に1にして透明化を防ぐ）
+        bool hasColor = item.drillLevelColors != null && item.drillLevelColors.Length > 0;
+        Color color = Color.white;
+        if (hasColor)
         {
-            if (targetRenderer == null) continue;
-            targetRenderer.material.color = item.drillLevelColors[colorIndex];
+            color = item.drillLevelColors[Mathf.Clamp(level - 1, 0, item.drillLevelColors.Length - 1)];
+            color.a = 1f;
+        }
+        Color emission = hasColor ? color * (item.drillMaxEmission * t) : Color.black;
+
+        if (item.drillTarget != null)
+        {
+            ApplyDrillVisual(item.drillTarget, item.drillBaseScale * scale, hasColor, color, emission);
+        }
+
+        if (item.extraDrillTargets != null)
+        {
+            foreach (GameObject extra in item.extraDrillTargets)
+            {
+                if (extra == null) continue;
+                // 追加対象は個別にサイズが違うので、最初の大きさを覚えておきそれを基準にする
+                if (!drillInitialScales.TryGetValue(extra, out Vector3 baseScale))
+                {
+                    baseScale = extra.transform.localScale;
+                    drillInitialScales[extra] = baseScale;
+                }
+                ApplyDrillVisual(extra, baseScale * scale, hasColor, color, emission);
+            }
+        }
+    }
+
+    private readonly Dictionary<GameObject, Vector3> drillInitialScales = new Dictionary<GameObject, Vector3>();
+
+    private static void ApplyDrillVisual(GameObject target, Vector3 scale, bool applyColor, Color color, Color emission)
+    {
+        target.transform.localScale = scale;
+        if (!applyColor) return;
+
+        // パーティクル等は除外し、メッシュだけ色を変える
+        foreach (Renderer r in target.GetComponentsInChildren<Renderer>(true))
+        {
+            if (!(r is MeshRenderer) && !(r is SkinnedMeshRenderer)) continue;
+
+            foreach (Material mat in r.materials)
+            {
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+                if (mat.HasProperty("_Color")) mat.SetColor("_Color", color);
+                if (mat.HasProperty("_EmissionColor"))
+                {
+                    mat.EnableKeyword("_EMISSION");
+                    mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                    mat.SetColor("_EmissionColor", emission);
+                }
+            }
         }
     }
 

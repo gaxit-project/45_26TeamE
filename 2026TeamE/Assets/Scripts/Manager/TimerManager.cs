@@ -20,6 +20,8 @@ public class TimerManager : MonoBehaviour
         if (Instance == null)
         {
             Instance = this;
+            // 実機プレイ用モードは、説明で手が止まっても時間切れにならないよう長めにする
+            if (DemoMode.IsActive) totalTime = DemoMode.TimeLimit;
             initialTime = totalTime;
         }
         else

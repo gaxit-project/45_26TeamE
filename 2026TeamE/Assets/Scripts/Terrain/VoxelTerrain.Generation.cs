@@ -56,12 +56,41 @@ public partial class VoxelTerrain
 
     private void ApplyStageDimensions(int requestedWidth, float size)
     {
+        ApplyDemoZoneScale();
         maxStageWidthZ = Mathf.Max(requestedWidth, GetWidestZoneWidth());
         blockSize = size;
         heightY = GetTotalHeight();
 
         mapData = new byte[thicknessX, heightY, maxStageWidthZ];
         zoneInitialGemValues.Clear();
+    }
+
+    /// <summary>実機プレイ用モードで、各層の高さを縮めたか。同じステージで二重に縮めないため。</summary>
+    private bool demoZonesScaled;
+
+    /// <summary>
+    /// 実機プレイ用モードのとき、各層の高さと、宝箱・爆弾の数を DemoMode.StageHeightScale 倍にする。
+    /// </summary>
+    /// <remarks>
+    /// このオブジェクトはタイトルに戻ると破棄されて作り直されるので、元の値に戻す処理はいらない。
+    /// 最下層はジュエルの空間（GoalThresholdY）より上に掘る部分が残るよう、高さに下限を設ける。
+    /// </remarks>
+    private void ApplyDemoZoneScale()
+    {
+        if (!DemoMode.IsActive || demoZonesScaled) return;
+        demoZonesScaled = true;
+
+        float scale = Mathf.Clamp(DemoMode.StageHeightScale, 0.1f, 1f);
+        int goalMinChunks = Mathf.CeilToInt((GoalThresholdY + 4f * chunkSizeY) / chunkSizeY);
+
+        for (int i = 0; i < zoneSettings.Count; i++)
+        {
+            ZoneData z = zoneSettings[i];
+            int minChunks = z.isGoalZone ? goalMinChunks : 2;
+            z.heightChunks = Mathf.Max(minChunks, Mathf.RoundToInt(z.heightChunks * scale));
+            z.itemsPerStage = Mathf.Max(1, Mathf.RoundToInt(z.itemsPerStage * scale));
+            z.bombCount = Mathf.RoundToInt(z.bombCount * scale);
+        }
     }
 
     private int GetWidestZoneWidth()
@@ -78,7 +107,14 @@ public partial class VoxelTerrain
     {
         if (ForceUseSeed)
         {
-            ForceUseSeed = false; 
+            ForceUseSeed = false;
+            return new System.Random(LastUsedSeed);
+        }
+
+        // 実機プレイ用モードは、練習したルートと同じ地形にするためシードを固定する
+        if (DemoMode.IsActive)
+        {
+            LastUsedSeed = DemoMode.Seed;
             return new System.Random(LastUsedSeed);
         }
 
