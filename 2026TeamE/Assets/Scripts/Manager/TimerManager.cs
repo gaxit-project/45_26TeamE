@@ -43,7 +43,8 @@ public class TimerManager : MonoBehaviour
         if (timerText != null)
         {
             timerText.transform.localScale = Vector3.one;
-            timerText.color = Color.white;
+            // 実機プレイで時間を止めている間は、止まっていると分かる色のままにする
+            timerText.color = IsPaused ? pausedTimerColor : Color.white;
         }
 
         DisplayTime(totalTime);
@@ -101,9 +102,50 @@ public class TimerManager : MonoBehaviour
         isTimerRunning = false;
     }
 
+    /// <summary>実機プレイ用モードで、残り時間の減りを止めているか。</summary>
+    public bool IsPaused { get; private set; }
+
+    [Header("実機プレイ用：時間を止める")]
+    [Tooltip("止めている間の残り時間の文字色")]
+    [SerializeField] private Color pausedTimerColor = new Color(0.45f, 0.85f, 1f, 1f);
+
+    /// <summary>
+    /// 残り時間の減りを止める・動かす。説明している間だけ時間を止めるための、実機プレイ用の機能。
+    /// </summary>
+    /// <remarks>
+    /// StopTimer はゲームの流れ（クリアや時間切れ）で使うので、それとは別に持つ。
+    /// 扉に入って時間が戻っても、止めた状態はそのまま続く。
+    /// </remarks>
+    public void SetPaused(bool paused)
+    {
+        IsPaused = paused;
+        if (timerText != null)
+        {
+            timerText.transform.localScale = Vector3.one;
+            timerText.color = paused ? pausedTimerColor : Color.white;
+        }
+        GameLogger.Event("TimerPaused", $"paused={paused} timeLeft={totalTime:F1}");
+    }
+
+    /// <summary>実機プレイ用モードのときだけ、数字キーの 1 で時間を止める・動かす。</summary>
+    private void HandleDemoPauseKey()
+    {
+        if (!DemoMode.IsActive || isTimerEnded) return;
+
+        UnityEngine.InputSystem.Keyboard kb = UnityEngine.InputSystem.Keyboard.current;
+        if (kb == null) return;
+
+        if (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame)
+        {
+            SetPaused(!IsPaused);
+        }
+    }
+
     private void Update()
     {
-        if (isTimerRunning)
+        HandleDemoPauseKey();
+
+        if (isTimerRunning && !IsPaused)
         {
             totalTime -= Time.deltaTime;
 
