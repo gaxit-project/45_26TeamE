@@ -42,22 +42,26 @@ public partial class VoxelTerrain
         new DemoPlacement(SpawnItemType.Bomb, -36, 0),
         // ④ 爆発のあとに回収する宝箱
         new DemoPlacement(SpawnItemType.LeatherBag, -44, -11),
-        // ⑥ 扉の先。レベル1のレーダー（約30）では届かず、レベル2（約60）なら届く距離
-        new DemoPlacement(SpawnItemType.Bomb, -88, 10),
-        new DemoPlacement(SpawnItemType.Bomb, -95, 28),
-        new DemoPlacement(SpawnItemType.Bomb, -104, 16),
-        new DemoPlacement(SpawnItemType.GoldLeatherBag, -92, 38),
-        new DemoPlacement(SpawnItemType.LeatherBag, -100, 0),
-        new DemoPlacement(SpawnItemType.Oxygen, -108, 30),
+        // ⑥ 扉の先。扉から見て、レベル1のレーダー（約30）では届かず、レベル2（約60）なら届く距離（32〜56）
+        new DemoPlacement(SpawnItemType.Bomb, -96, -15),
+        new DemoPlacement(SpawnItemType.Bomb, -102, 2),
+        new DemoPlacement(SpawnItemType.Bomb, -112, -12),
+        new DemoPlacement(SpawnItemType.GoldLeatherBag, -98, 18),
+        new DemoPlacement(SpawnItemType.LeatherBag, -108, -32),
+        new DemoPlacement(SpawnItemType.Oxygen, -114, 4),
     };
 
-    /// <summary>⑤ 土の中で光っている扉（ショップ）の位置。</summary>
-    private const int DemoDoorDy = -52;
-    private const int DemoDoorDz = 20;
+    /// <summary>
+    /// ⑤ 土の中で光っている扉（ショップ）の位置。
+    /// ③の爆弾のあたりからは画面の外で光も届かず（約34離れている）、
+    /// ④の宝箱を取ったあたりで初めて画面の下に光が差し込み、「あれは何だ？」となる位置。
+    /// </summary>
+    private const int DemoDoorDy = -64;
+    private const int DemoDoorDz = -20;
 
     /// <summary>台本どおりに進むよう、この範囲にはランダムな宝箱・爆弾・扉を置かない。</summary>
     private const int DemoReservedHalfWidth = 46;
-    private const int DemoReservedDepth = 116;
+    private const int DemoReservedDepth = 126;
 
     /// <summary>「初めは硬い地面がほとんどない」ように、この範囲の硬いブロックを土にする。</summary>
     private const int DemoSoftHalfWidth = 36;
